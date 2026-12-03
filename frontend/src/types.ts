@@ -105,6 +105,7 @@ export type SourcesResponse = {
 }
 
 export type ArticleDetail = {
+  reddit_preview_url?: string
   id: number
   source_id: number
   source_name: string

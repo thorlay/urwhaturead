@@ -63,4 +63,23 @@ func TestForumSourceInstallationIsRepeatable(t *testing.T) {
 	if count != 4 {
 		t.Fatal("reinstalling NGA must not duplicate subscriptions")
 	}
+	previousURL := "https://www.reddit.com/r/technology/top.rss?t=day"
+	oldReddit := models.Source{Name: "Reddit old", RSSURL: previousURL, Enabled: true, PollIntervalSec: 900, ConsecutiveFailures: 95}
+	if err := scoped.Create(&oldReddit).Error; err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		preview, err := h.EnsurePreviewForumSources(context.Background())
+		if err != nil || len(preview) != 6 {
+			t.Fatalf("preview installation: %+v %v", preview, err)
+		}
+		got := preview[1]
+		if got.ID != oldReddit.ID || got.ConsecutiveFailures != 0 || got.RSSURL != "https://redlisten.com/r/technology?format=json" || got.PollIntervalSec != 3600 || got.SiteKey != "redlisten.com" {
+			t.Fatalf("preview should reuse the source and clear its stale fetch state: %+v", got)
+		}
+	}
+	if err := scoped.Model(&models.Source{}).Count(&count).Error; err != nil || count != 10 {
+		t.Fatalf("preview setup should not duplicate sources: %d %v", count, err)
+	}
+
 }

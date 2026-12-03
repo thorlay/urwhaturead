@@ -239,6 +239,31 @@ func (h *ArticleHandler) loadDiscussionInput(ctx context.Context, article articl
 				return ok
 			}
 		}
+	} else if community := forumpublic.PreviewCommunity(article.SourceRSSURL); community != "" {
+		topic, ok := forumpublic.ParseRedditLink(article.Link)
+		if !ok || topic.Community != community || topic.ReplyID != "" {
+			return input, fmt.Errorf("无法确认 Reddit 原帖")
+		}
+		var err error
+		comments, err = h.contentSvc.fetchArcticDiscussion(ctx, topic)
+		if err != nil {
+			return input, err
+		}
+		method = "从 Arctic Shift 读取该帖近 24 小时内已归档的回复，最多查 32 条。档案可能延迟或漏收；回复总数来自 RedListen 预览。"
+	} else if article.SourceRSSURL == forumpublic.LemmyTechnologyDay {
+		topicID := forumpublic.LemmyTopicID(article.Link)
+		if topicID == 0 {
+			return input, fmt.Errorf("无法确认 Lemmy 原帖")
+		}
+		var err error
+		comments, err = h.contentSvc.fetchLemmyDiscussion(ctx, topicID)
+		if err != nil {
+			return input, err
+		}
+		method = "从 Lemmy.World 读取该帖近 24 小时内的部分公开回复，最多查 32 条。"
+		// Lemmy's reply URLs contain only the reply ID. The API loader has
+		// already checked each reply's parent post ID.
+		matches = func(link string) bool { return strings.HasPrefix(link, "https://lemmy.world/comment/") }
 	} else if tid := hnTopicID(article); tid != "" {
 		input.TopicURL = "https://news.ycombinator.com/item?id=" + tid
 		var err error

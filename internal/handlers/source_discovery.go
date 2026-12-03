@@ -11,7 +11,9 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+	"time"
 
+	"quick/internal/forumpublic"
 	"quick/internal/models"
 
 	"github.com/PuerkitoBio/goquery"
@@ -173,6 +175,10 @@ func (h *SourceHandler) probeFeedWithContext(ctx context.Context, feedURL string
 		return nil, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("User-Agent", "quick-news-aggregator/0.1")
+	ranked := forumpublic.IsRankedFeed(feedURL)
+	if ranked {
+		req.Header.Set("Accept", "application/json")
+	}
 
 	resp, err := h.clientForURL(feedURL).Do(req)
 	logRedditHTTPResult("source.probeFeed", feedURL, resp, err)
@@ -185,6 +191,17 @@ func (h *SourceHandler) probeFeedWithContext(ctx context.Context, feedURL string
 		return nil, fmt.Errorf("unexpected status code: %d", resp.StatusCode)
 	}
 
+	if ranked {
+		body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+		if err != nil {
+			return nil, err
+		}
+		feed, err := forumpublic.ParseRankedFeed(feedURL, body, time.Now().UTC())
+		if err != nil {
+			return nil, err
+		}
+		return &probeResult{HTTPStatus: resp.StatusCode, FeedType: "json", Title: feed.Title, ItemCount: len(feed.Posts)}, nil
+	}
 	decoder := xml.NewDecoder(io.LimitReader(resp.Body, 2<<20))
 	var feed struct {
 		XMLName xml.Name `xml:""`

@@ -14,6 +14,7 @@ import (
 	"quick/internal/aisummary"
 	"quick/internal/articlesummary"
 	"quick/internal/feedextract"
+	"quick/internal/forumpublic"
 	"quick/internal/models"
 	"quick/internal/textclean"
 
@@ -125,25 +126,26 @@ type articleEnrichmentResult struct {
 }
 
 type articleDetail struct {
-	ID           uint64                  `json:"id"`
-	SourceID     uint64                  `json:"source_id"`
-	SourceName   string                  `json:"source_name"`
-	SourceTag    string                  `json:"source_tag"`
-	SourceRSSURL string                  `json:"-" gorm:"column:source_rss_url"`
-	RawGUID      *string                 `json:"raw_guid,omitempty"`
-	Title        string                  `json:"title"`
-	Link         string                  `json:"link"`
-	Summary      *string                 `json:"summary,omitempty"`
-	Content      *string                 `json:"content,omitempty"`
-	ContentHTML  *string                 `json:"content_html,omitempty" gorm:"-"`
-	Author       *string                 `json:"author,omitempty"`
-	PublishedAt  *time.Time              `json:"published_at,omitempty"`
-	ImageURL     *string                 `json:"image_url,omitempty"`
-	ReplyCount   *int                    `json:"reply_count,omitempty"`
-	Thread       *articleThread          `json:"thread,omitempty" gorm:"-"`
-	External     *articleExternalContent `json:"external,omitempty" gorm:"-"`
-	CreatedAt    time.Time               `json:"created_at"`
-	Raw          datatypes.JSON          `json:"-" gorm:"column:raw"`
+	RedditPreviewURL string                  `json:"reddit_preview_url,omitempty" gorm:"-"`
+	ID               uint64                  `json:"id"`
+	SourceID         uint64                  `json:"source_id"`
+	SourceName       string                  `json:"source_name"`
+	SourceTag        string                  `json:"source_tag"`
+	SourceRSSURL     string                  `json:"-" gorm:"column:source_rss_url"`
+	RawGUID          *string                 `json:"raw_guid,omitempty"`
+	Title            string                  `json:"title"`
+	Link             string                  `json:"link"`
+	Summary          *string                 `json:"summary,omitempty"`
+	Content          *string                 `json:"content,omitempty"`
+	ContentHTML      *string                 `json:"content_html,omitempty" gorm:"-"`
+	Author           *string                 `json:"author,omitempty"`
+	PublishedAt      *time.Time              `json:"published_at,omitempty"`
+	ImageURL         *string                 `json:"image_url,omitempty"`
+	ReplyCount       *int                    `json:"reply_count,omitempty"`
+	Thread           *articleThread          `json:"thread,omitempty" gorm:"-"`
+	External         *articleExternalContent `json:"external,omitempty" gorm:"-"`
+	CreatedAt        time.Time               `json:"created_at"`
+	Raw              datatypes.JSON          `json:"-" gorm:"column:raw"`
 }
 
 type articleSummaryPayload struct {
@@ -597,6 +599,14 @@ func (h *ArticleHandler) loadArticleDetailMode(ctx context.Context, id uint64, e
 	}
 	if thread, _ := savedPublicDiscussion(article.Raw, article.Link, article.Title, stringValue(article.Content), time.Now()); thread != nil {
 		article.Thread = thread
+		sanitizeArticleForOutput(&article)
+		return article, nil
+	}
+	if community := forumpublic.PreviewCommunity(article.SourceRSSURL); community != "" {
+		article.RedditPreviewURL, _, _ = strings.Cut(article.SourceRSSURL, "?")
+	}
+	if forumpublic.IsRankedFeed(article.SourceRSSURL) {
+		// The ranked feed already supplied the opener. Read comments only when asked.
 		sanitizeArticleForOutput(&article)
 		return article, nil
 	}

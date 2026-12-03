@@ -385,20 +385,7 @@ func (w *RSSWorker) fetchSource(ctx context.Context, source models.Source) error
 		return nil
 	}
 
-	feed, err := gofeed.NewParser().Parse(bytes.NewReader(feedextract.SanitizeXML10(result.Body)))
-	if err != nil {
-		message := fmt.Sprintf("parse feed failed: %v", err)
-		fetchLog.ErrorMessage = &message
-		_ = w.markSourceFailure(ctx, source.ID, time.Now(), result.ETag, result.LastModified, message)
-		return err
-	}
-
-	inserted := 0
-	if source.RSSURL == forumpublic.LobstersFeed || source.RSSURL == forumpublic.BogleheadsFeed {
-		inserted, err = w.savePublicDiscussions(ctx, source, feed, time.Now().UTC())
-	} else {
-		inserted, err = w.saveFeedItems(ctx, source, feed)
-	}
+	inserted, err := w.saveFetchedFeed(ctx, source, result.Body, time.Now().UTC())
 	if err != nil {
 		message := fmt.Sprintf("save feed failed: %v", err)
 		fetchLog.ErrorMessage = &message
@@ -415,6 +402,24 @@ func (w *RSSWorker) fetchSource(ctx context.Context, source models.Source) error
 	}
 
 	return nil
+}
+
+func (w *RSSWorker) saveFetchedFeed(ctx context.Context, source models.Source, body []byte, now time.Time) (int, error) {
+	if forumpublic.IsRankedFeed(source.RSSURL) {
+		feed, err := forumpublic.ParseRankedFeed(source.RSSURL, body, now)
+		if err != nil {
+			return 0, err
+		}
+		return w.saveRankedDiscussions(ctx, source.ID, feed)
+	}
+	feed, err := gofeed.NewParser().Parse(bytes.NewReader(feedextract.SanitizeXML10(body)))
+	if err != nil {
+		return 0, fmt.Errorf("parse feed failed: %w", err)
+	}
+	if source.RSSURL == forumpublic.LobstersFeed || source.RSSURL == forumpublic.BogleheadsFeed {
+		return w.savePublicDiscussions(ctx, source, feed, now)
+	}
+	return w.saveFeedItems(ctx, source, feed)
 }
 
 func (w *RSSWorker) saveFeedItems(ctx context.Context, source models.Source, feed *gofeed.Feed) (int, error) {
@@ -505,7 +510,10 @@ func (w *RSSWorker) fetchOnce(ctx context.Context, source models.Source) (*fetch
 		}
 	}
 	req.Header.Set("User-Agent", w.userAgent)
-	if isRedditRSSURL(source.RSSURL) {
+	rankedFeed := forumpublic.IsRankedFeed(source.RSSURL)
+	if rankedFeed {
+		req.Header.Set("Accept", "application/json")
+	} else if isRedditRSSURL(source.RSSURL) {
 		req.Header.Set("Accept", "application/atom+xml,application/rss+xml,text/xml;q=0.9,*/*;q=0.8")
 	}
 
@@ -587,7 +595,7 @@ func (w *RSSWorker) fetchOnce(ctx context.Context, source models.Source) (*fetch
 			Retryable:    true,
 		}
 	}
-	if ok, reason := validateFeedResponse(resp.Header.Get("Content-Type"), body); !ok {
+	if ok, reason := validateFeedResponse(resp.Header.Get("Content-Type"), body); !rankedFeed && !ok {
 		if w.shouldDebugURL(source.RSSURL) {
 			log.Printf(
 				"worker debug non-feed response source=%d url=%s status=%d reason=%q body_snippet=%q",

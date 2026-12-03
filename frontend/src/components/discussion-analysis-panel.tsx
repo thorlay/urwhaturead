@@ -31,9 +31,9 @@ function localTime(value?: string) {
 
 export function DiscussionAnalysisPanel({article}: {article: ArticleDetail}) {
   if (!isDiscussion(article) || article.id <= 0) return null
-  return <DiscussionAnalysisBody key={article.id} articleID={article.id} />
+  return <DiscussionAnalysisBody key={article.id} articleID={article.id} topicURL={article.link} previewURL={article.reddit_preview_url} />
 }
-function DiscussionAnalysisBody({articleID}: {articleID: number}) {
+function DiscussionAnalysisBody({articleID, topicURL, previewURL}: {articleID: number; topicURL: string; previewURL?: string}) {
   const [analysis,setAnalysis] = useState<DiscussionAnalysis | null>(null)
   const [loading,setLoading] = useState(false)
   const [error,setError] = useState('')
@@ -71,6 +71,9 @@ function DiscussionAnalysisBody({articleID}: {articleID: number}) {
       <Button type="button" variant="outline" size="sm" disabled={loading} onClick={() => void run()}><Sparkles aria-hidden="true" />{loading ? '正在分析讨论…' : '为什么讨论激烈'}</Button>
       {analysis && <Button type="button" variant="ghost" size="sm" disabled={loading} onClick={() => void run(true)}>更新分析</Button>}
     </div>
+    {previewURL && <p className="hint">
+      讨论热度来自 <a href={previewURL} target="_blank" rel="noreferrer">RedListen 公开预览</a>，仅覆盖周热帖和最新帖样本。
+    </p>}
     {!analysis && !loading && !error && <p className="hint">按需分析争论焦点、各方观点与冲突原因；仅依据实际读取的回复。</p>}
     {loading && <p className="hint" role="status">正在读取回复样本并分析，请稍候。</p>}
     {error && <p className="hint" role="alert">{error}</p>}
@@ -80,6 +83,7 @@ function DiscussionAnalysisBody({articleID}: {articleID: number}) {
       <p className="hint">样本读取：{localTime(analysis.sample.read_at)} · 分析生成：{localTime(analysis.generated_at)} · {analysis.model}{analysis.cache_hit ? ' · 已复用缓存' : ''}</p>
       <p className="hint">{analysis.sample.method} 仅为部分回复样本，不代表完整讨论或社区立场。</p>
       {analysis.sample.first_reply_at && <p className="hint">所选回复时间范围：{localTime(analysis.sample.first_reply_at)}—{localTime(analysis.sample.last_reply_at)}{analysis.sample.dated_replies < analysis.sample.analyzed_replies ? '（部分回复时间缺失）' : ''}</p>}
+      <p className="hint"><a href={topicURL} target="_blank" rel="noreferrer">查看原帖</a></p>
       <MarkdownBlock content={analysis.summary} />
       <details><summary>查看本次分析的 {analysis.references.length} 条回复依据</summary>
         <ol>{analysis.references.map(ref => <li key={ref.id}>

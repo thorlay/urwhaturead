@@ -15,9 +15,10 @@ import (
 func main() {
 	nga := flag.Bool("nga", false, "Install NGA 网事杂谈 and 游戏综合讨论 instead of V2EX/HN")
 	public := flag.Bool("public", false, "Install Lobsters and the Bogleheads investing board")
+	preview := flag.Bool("preview", false, "Install Lemmy Technology and RedListen community previews")
 	flag.Parse()
-	if *nga && *public {
-		log.Fatal("choose either -nga or -public")
+	if (*nga && *public) || (*preview && (*nga || *public)) {
+		log.Fatal("choose one of -nga, -public, or -preview")
 	}
 	cfg := config.Load()
 	db, err := database.New(cfg)
@@ -36,6 +37,9 @@ func main() {
 	}
 	if *public {
 		install = h.EnsurePublicForumSources
+	}
+	if *preview {
+		install = h.EnsurePreviewForumSources
 	}
 	sources, err := install(ctx)
 	if err != nil {

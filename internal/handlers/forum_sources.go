@@ -34,10 +34,31 @@ func (h *SourceHandler) EnsurePublicForumSources(ctx context.Context) ([]models.
 	})
 }
 
+// Reuse the five retired Reddit subscriptions to preserve their reader history.
+func (h *SourceHandler) EnsurePreviewForumSources(ctx context.Context) ([]models.Source, error) {
+	presets := []forumSourcePreset{
+		{name: "Lemmy Technology 日榜", route: forumpublic.LemmyTechnologyDay, tag: "tech", intervalSec: 900},
+	}
+	for _, community := range []string{"technology", "wallstreetbets", "stocks", "investing", "options"} {
+		tag := "finance"
+		previous := "https://www.reddit.com/r/" + community + "/new/.rss"
+		if community == "technology" {
+			tag = "tech"
+			previous = "https://www.reddit.com/r/technology/top.rss?t=day"
+		}
+		presets = append(presets, forumSourcePreset{
+			name:  "Reddit · r/" + community + " · RedListen 预览",
+			route: forumpublic.PreviewFeed(community), tag: tag, intervalSec: 3600, previousRoute: previous,
+		})
+	}
+	return h.ensureForumPresets(ctx, presets)
+}
+
 type forumSourcePreset struct {
-	name, route string
-	tag         string
-	intervalSec int
+	previousRoute string
+	name, route   string
+	tag           string
+	intervalSec   int
 }
 
 func (h *SourceHandler) ensureForumPresets(ctx context.Context, presets []forumSourcePreset) ([]models.Source, error) {
@@ -53,6 +74,9 @@ func (h *SourceHandler) ensureForumPresets(ctx context.Context, presets []forumS
 			}
 			var source models.Source
 			err = tx.Where("owner_user_id IS NULL AND rss_url IN ?", []string{rssURL, preset.route}).First(&source).Error
+			if errors.Is(err, gorm.ErrRecordNotFound) && preset.previousRoute != "" {
+				err = tx.Where("owner_user_id IS NULL AND rss_url = ?", preset.previousRoute).First(&source).Error
+			}
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				tag := preset.tag
 				if tag == "" {
@@ -70,7 +94,19 @@ func (h *SourceHandler) ensureForumPresets(ctx context.Context, presets []forumS
 				return err
 			} else {
 				source.Tags = mergeSourceTags(append([]string{"forum"}, source.Tags...))
-				if err := tx.Model(&source).Updates(map[string]any{"rss_url": rssURL, "tags": source.Tags}).Error; err != nil {
+				updates := map[string]any{"rss_url": rssURL, "tags": source.Tags}
+				if source.RSSURL == preset.previousRoute {
+					updates["name"] = preset.name
+					updates["site_key"] = normalizeSiteKey(rssURL)
+					updates["poll_interval_sec"] = preset.intervalSec
+					updates["last_fetched_at"] = nil
+					updates["etag"] = nil
+					updates["last_modified"] = nil
+					updates["consecutive_failures"] = 0
+					updates["last_error_at"] = nil
+					updates["last_error_message"] = nil
+				}
+				if err := tx.Model(&source).Updates(updates).Error; err != nil {
 					return err
 				}
 			}
