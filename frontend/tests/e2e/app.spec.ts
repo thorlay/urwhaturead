@@ -1018,3 +1018,27 @@ test('feed checks for updates on a timer without refetching the first page after
   expect(firstPageCalls).toBe(2)
   await expect(titles).toHaveText([feedItem.title, nextItem.title])
 })
+
+test('translate on demand and toggle individual paragraphs', async ({ page }) => {
+  await mockAPI(page, { admin: true })
+  let calls = 0
+  await page.route('**/api/v1/articles/101/translation*', route => {
+    calls++
+    return json(route, { original: ['First paragraph', 'Second paragraph'], translated: ['第一段', '第二段'], total: 1, version: 'v1', truncated: false })
+  })
+  await page.goto('/')
+  await page.getByText(feedItem.title, { exact: true }).click()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await expect(button('翻译正文')).toBeEnabled()
+  expect(calls).toBe(0)
+  await button('翻译正文').click()
+  await button('第一段').click()
+  await expect(button('第二段')).toBeVisible()
+  await button('First paragraph').click()
+  await expect(button('第一段')).toBeVisible()
+  await button('查看原文').click()
+  await expect(page.getByText(feedItem.content, { exact: true })).toBeVisible()
+  await button('查看译文').click()
+  await expect(button('第一段')).toBeVisible()
+  expect(calls).toBe(1)
+})

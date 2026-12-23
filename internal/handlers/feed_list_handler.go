@@ -27,6 +27,7 @@ type feedItem struct {
 	ClusterID        *uint64        `json:"cluster_id,omitempty"`
 	SourceName       string         `json:"source_name"`
 	SourceTag        string         `json:"source_tag"`
+	TitleZH          string         `json:"title_zh,omitempty" gorm:"column:title_zh"`
 	Title            string         `json:"title"`
 	Link             string         `json:"link"`
 	Summary          *string        `json:"summary,omitempty"`

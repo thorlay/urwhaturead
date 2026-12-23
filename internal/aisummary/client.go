@@ -723,3 +723,15 @@ func buildCompactPrompt(title string, content string) string {
 	builder.WriteString(content)
 	return builder.String()
 }
+
+// ForTranslation keeps translation budgets independent from briefing settings.
+func (c *Client) ForTranslation() *Client {
+	if c == nil {
+		return nil
+	}
+	clone := *c
+	clone.maxInputChars = 16384
+	clone.maxOutputTokens = 4096
+	clone.thinkingMode = thinkingModeDisabled
+	return &clone
+}

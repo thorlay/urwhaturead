@@ -31,11 +31,13 @@ const (
 )
 
 type ArticleHandler struct {
-	db         *gorm.DB
-	summarySvc *articlesummary.Service
-	contentSvc *ArticleContentService
-	discussion *discussionAnalysisService
-	enrichment singleflight.Group
+	db               *gorm.DB
+	translator       *aisummary.Client
+	translationGroup singleflight.Group
+	summarySvc       *articlesummary.Service
+	contentSvc       *ArticleContentService
+	discussion       *discussionAnalysisService
+	enrichment       singleflight.Group
 }
 
 type ArticleHandlerOptions struct {
@@ -61,7 +63,7 @@ func NewArticleHandler(db *gorm.DB, summarizer *aisummary.Client) *ArticleHandle
 
 func NewArticleHandlerWithOptions(db *gorm.DB, summarizer *aisummary.Client, options ArticleHandlerOptions) *ArticleHandler {
 	handler := &ArticleHandler{
-		db:         db,
+		db: db, translator: summarizer.ForTranslation(),
 		contentSvc: NewArticleContentService(options),
 	}
 	handler.discussion = newDiscussionAnalysisService(db, summarizer)
@@ -87,6 +89,7 @@ func (h *ArticleHandler) RegisterReadRoutes(group *gin.RouterGroup) {
 }
 
 func (h *ArticleHandler) RegisterWriteRoutes(group *gin.RouterGroup) {
+	group.POST("/:id/translation", h.TranslateBody)
 	group.POST("/:id/summary", h.Summarize)
 	group.POST("/:id/track-thread", h.TrackThread)
 }
@@ -131,6 +134,7 @@ type articleDetail struct {
 	SourceID         uint64                  `json:"source_id"`
 	SourceName       string                  `json:"source_name"`
 	SourceTag        string                  `json:"source_tag"`
+	TitleZH          string                  `json:"title_zh,omitempty" gorm:"column:title_zh"`
 	SourceRSSURL     string                  `json:"-" gorm:"column:source_rss_url"`
 	RawGUID          *string                 `json:"raw_guid,omitempty"`
 	Title            string                  `json:"title"`
@@ -576,7 +580,7 @@ func (h *ArticleHandler) loadArticleDetailMode(ctx context.Context, id uint64, e
 			COALESCE(NULLIF(s.tags[1], ''), 'general') AS source_tag,
 			s.rss_url AS source_rss_url,
 			a.raw_guid,
-			a.title,
+			a.title, CASE WHEN a.translated_title_source=a.title THEN a.title_zh END AS title_zh,
 			a.link,
 			a.summary,
 			a.content,

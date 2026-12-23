@@ -431,3 +431,16 @@ export function rankingRequest<T>(path: string, method: 'GET' | 'POST' | 'PUT', 
     method, headers: buildAdminHeaders(), body: data ? JSON.stringify(data) : undefined,
   })
 }
+
+export type TranslationChunk = {
+  original: string[]
+  translated: string[]
+  total: number
+  version: string
+  truncated: boolean
+}
+
+export function translateArticle(id: number, chunk: number, version: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ chunk: String(chunk), version })
+  return request<TranslationChunk>(`/api/v1/articles/${id}/translation?${query}`, { method: 'POST', signal })
+}

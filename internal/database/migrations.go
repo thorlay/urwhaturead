@@ -116,6 +116,15 @@ func registeredSchemaMigrations() []schemaMigration {
 			return db.Exec("ALTER TABLE articles ADD COLUMN IF NOT EXISTS forum_activity_at timestamptz").Error
 		}},
 		{Version: 5, Name: "ranking_lab", Up: func(db *gorm.DB) error { return db.Exec(rankingSchema).Error }},
+		{Version: 6, Name: "article_translations", Up: func(db *gorm.DB) error {
+			return db.Exec(`ALTER TABLE articles ADD COLUMN IF NOT EXISTS title_zh text,
+                ADD COLUMN IF NOT EXISTS translated_title_source text, ADD COLUMN IF NOT EXISTS title_retry_at timestamptz;
+                CREATE TABLE IF NOT EXISTS article_translation_chunks (
+                    article_id bigint NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+                    digest text NOT NULL, translation text NOT NULL,
+                    PRIMARY KEY(article_id,digest)
+                )`).Error
+		}},
 	}
 }
 

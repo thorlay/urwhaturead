@@ -59,6 +59,7 @@ export type SourceImportResponse = {
 }
 
 export type FeedItem = {
+  title_zh?: string
   highlight_reason?: string
   id: number
   source_id: number
@@ -105,6 +106,7 @@ export type SourcesResponse = {
 }
 
 export type ArticleDetail = {
+  title_zh?: string
   reddit_preview_url?: string
   id: number
   source_id: number

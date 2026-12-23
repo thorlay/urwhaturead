@@ -119,7 +119,7 @@ export const ReaderFeedArticleCard = memo(
             {feedTitleOnlyMode ? (
               <div className="feed-item-compact-row">
                 <h3 className={cn('feed-item-title', item.highlight_reason && 'has-highlight')} title={item.title}>
-                  <span className="feed-item-inline-title">{compactTitleParts.title || item.title}</span>
+                  <span className="feed-item-inline-title">{item.title_zh || compactTitleParts.title || item.title}</span>
                   {(item.highlight_reason || compactTitleParts.summary) && (
                     <>
                       <span className="feed-item-inline-sep" aria-hidden="true">
@@ -197,7 +197,7 @@ export const ReaderFeedArticleCard = memo(
                     </>
                   )}
                 </div>
-                <h3 className="feed-item-title">{item.title}</h3>
+                <h3 className="feed-item-title" title={item.title}>{item.title_zh || item.title}</h3>
                 <p className={cn('feed-item-summary', isShortSummary && 'short')}>
                   {item.highlight_reason ? `入选理由：${item.highlight_reason}` : isShortSummary ? plainSummaryText : truncate(plainSummaryText, 175)}
                 </p>

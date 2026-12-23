@@ -121,7 +121,8 @@ export function ReaderDetailPanel(props: ReaderDetailPanelProps) {
             <p className="detail-meta">
               {selectedArticle.source_name} · {formatTimeAgo(selectedArticle.published_at ?? selectedArticle.created_at)}
             </p>
-            <h3 className="detail-title">{selectedArticle.title}</h3>
+            <h3 className="detail-title">{selectedArticle.title_zh || selectedArticle.title}</h3>
+            {selectedArticle.title_zh && <p className="detail-author" lang="en">{selectedArticle.title}</p>}
             {selectedArticle.author && <p className="detail-author">作者: {selectedArticle.author}</p>}
           </header>
           {selectedArticle.enrichment_status === 'loading' && (

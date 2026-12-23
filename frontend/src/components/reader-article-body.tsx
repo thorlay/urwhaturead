@@ -1,3 +1,4 @@
+import { ArticleTranslation } from './article-translation'
 import { useMemo } from 'react'
 import { PlainTextBlock, SafeHTMLBlock } from '@/components/rich-content-blocks'
 import { readingBodyHasImages } from '@/lib/reading-images'
@@ -14,6 +15,7 @@ export function ReaderArticleBody({ selectedArticle, isThreadArticle, threadPrim
 
   return (
     <section className="detail-section detail-reading-section">
+      <ArticleTranslation key={selectedArticle.id} article={selectedArticle}>
       {isThreadArticle && threadPrimaryBody ? (
         <PlainTextBlock content={threadPrimaryBody} className="reading-block prose" />
       ) : hasCapturedExternal && selectedArticle.external?.content ? (
@@ -30,6 +32,7 @@ export function ReaderArticleBody({ selectedArticle, isThreadArticle, threadPrim
       ) : (
         <p className="hint">暂无可展示正文。</p>
       )}
+      </ArticleTranslation>
     </section>
   )
 }

@@ -95,6 +95,7 @@ func main() {
 		BlockedWindows:    cfg.AutoAIBriefingBlockedWindows,
 	})
 	go briefingScheduler.Start(ctx)
+	go handlers.TranslateRecentTitles(ctx, db, summaryClient)
 
 	articleOptions := handlers.ArticleHandlerOptions{
 		RSSHubBaseURL:             cfg.RSSHubBaseURL,
