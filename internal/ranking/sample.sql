@@ -29,6 +29,6 @@ WITH raw AS (
  SELECT *,row_number() OVER(PARTITION BY day ORDER BY md5('blind'||lottery)) position
  FROM limited WHERE slot<=40
 )
-SELECT b.*,a.title,a.link,s.name AS source,left(coalesce(nullif(a.summary,''),a.content,''),4000) AS excerpt
+SELECT b.*,a.title,a.link,s.name AS source,substring(textsend(coalesce(nullif(a.summary,''),a.content,'')) from 1 for 12000) AS excerpt
 FROM sample b JOIN articles a ON a.id=b.article_id JOIN sources s ON s.id=a.source_id
 ORDER BY day DESC,position

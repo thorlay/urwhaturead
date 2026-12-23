@@ -100,7 +100,10 @@ func start(db *gorm.DB) (Experiment, error) {
 		for i, row := range rows {
 			c := row.Candidate
 			c.ExperimentID = exp.ID
-			excerpt := []rune(strings.Join(strings.Fields(textclean.NormalizeFromHTMLBlock(c.Excerpt)), " "))
+			// The bounded byte preview may end inside a multibyte character.
+			c.Title = strings.ToValidUTF8(c.Title, "�")
+			c.Link = strings.ToValidUTF8(c.Link, "")
+			excerpt := []rune(strings.Join(strings.Fields(textclean.NormalizeFromHTMLBlock(strings.ToValidUTF8(c.Excerpt, "�"))), " "))
 			if len(excerpt) > 650 {
 				excerpt = append(excerpt[:650], '…')
 			}
