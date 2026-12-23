@@ -34,4 +34,9 @@ func TestBatchBriefBindsOriginalLinksAndEnforcesLimits(t *testing.T) {
 			t.Fatalf("accepted invalid brief: %.150s", value)
 		}
 	}
+	longItem := strings.Replace(item, `"发生了什么"`, `"`+strings.Repeat("字", 215)+`"`, 1)
+	items, err = parseBatchBrief(`{"items":[`+longItem+`,`+strings.Replace(longItem, `"story":1`, `"story":2`, 1)+`]}`, 2)
+	if err != nil || len(items) != 1 || items[0].Story != 1 || len([]rune(items[0].What)) != 215 {
+		t.Fatalf("expected the first complete item within the total budget, got %#v, %v", items, err)
+	}
 }
