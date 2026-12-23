@@ -246,6 +246,7 @@ export function SourceManagementPanel({ controller }: SourceManagementPanelConta
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="sm">更多管理</Button></DropdownMenuTrigger>
               <DropdownMenuContent className="source-manage-menu" aria-label="更多管理">
+                <DropdownMenuItem onSelect={() => window.location.assign('/ranking-lab')}>Ranking Lab · 阅读盲评</DropdownMenuItem>
                 <div className="manage-model-entry">
                   <DropdownMenuItem onSelect={(event) => { event.preventDefault(); onToggleManageModelPicker() }}>
                     模型：{aiModel}

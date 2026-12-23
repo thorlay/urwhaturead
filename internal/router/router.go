@@ -8,6 +8,7 @@ import (
 
 	"quick/internal/aisummary"
 	"quick/internal/handlers"
+	"quick/internal/ranking"
 	"quick/internal/worker"
 
 	"github.com/gin-gonic/gin"
@@ -92,6 +93,10 @@ func New(
 	adminAPI := engine.Group("/api/v1")
 	if adminAuthEnabled {
 		adminAPI.Use(RequireAdminToken(adminToken))
+	}
+
+	if adminAuthEnabled {
+		ranking.Register(adminAPI.Group("/ranking"), db)
 	}
 
 	adminStatusHandler := handlers.NewAdminStatusHandler(db, backoffMaxFactor)

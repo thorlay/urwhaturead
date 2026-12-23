@@ -1,0 +1,47 @@
+.ranking {
+  --ink: #205b4c;
+  width: min(780px, 94%);
+  margin: auto;
+  padding: 18px 0 60px;
+  font-size: 14px;
+  color: #252822;
+  overflow-wrap: anywhere;
+}
+.ranking :is(header,footer,.rl-line,.rl-flags,a,header button) {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+}
+.ranking :is(header,footer,.rl-line,small,summary) { color: #646761; font-variant-numeric: tabular-nums; }
+.ranking header { border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+.ranking header strong { color: #242620; letter-spacing: .04em; }
+.ranking :is(button,a,summary,label) { cursor: pointer; }
+.ranking button:disabled { cursor: default; opacity: .45; }
+.ranking :is(button,a):not(:disabled):hover { color: var(--ink); text-decoration: underline; }
+.ranking section { margin: 28px 0 18px; }
+.ranking h1 { font-weight: 600; font-size: 20px; color: #252822; }
+.ranking nav,.rl-scores { display: grid; grid-template-columns: repeat(7,1fr); gap: 6px; margin-top: 14px; }
+.ranking :is(nav,.rl-scores) button { padding: 9px 0; border-radius: 6px; border: 1px solid var(--border); background: white; }
+.ranking nav small,.rl-scores b { display: block; }
+.ranking button[aria-pressed=true],.ranking .rl-scores button:hover:not(:disabled) { background: var(--ink); color: white; border-color: var(--ink); text-decoration: none; }
+.ranking button[aria-pressed=true] small { color: #dcf4e9; }
+.ranking article,.ranking form { padding: clamp(16px,4vw,32px); background:white; border: 1px solid var(--border); border-radius: 10px; }
+.ranking h2 { font-size: clamp(20px,3vw,26px); font-weight: 600; line-height: 1.35; margin: 14px 0; }
+.ranking article p { font-size: 16px; line-height: 1.8; color: #474b43; max-height: 29dvh; overflow: auto; }
+.ranking fieldset { margin-top: 22px; border-top: 1px solid var(--border); }
+.ranking legend { padding-right: 12px; font-weight: 600; }
+.ranking .rl-flags { justify-content: start; gap: 20px; margin-top: 12px; accent-color: var(--ink); }
+.ranking .rl-scores { grid-template-columns: repeat(5,1fr); }
+.rl-scores b { font-size: 18px; }
+.ranking footer,.ranking details { margin-top: 18px; }
+.ranking details button { display:block; padding: 8px; text-align: left; }
+.ranking form { margin: 10vh auto; max-width: 360px; display: grid; gap:14px; }
+.ranking form :is(input,button) { border: 1px solid var(--border); padding: 10px; border-radius: 6px; }
+.ranking form button { background: #daeae5; }
+.ranking [role=alert] { color: #912e1d; padding: 14px; }
+@media(max-width: 540px) {
+  .ranking { font-size: 13px; padding-top: 12px; }
+  .ranking nav,.ranking .rl-scores { gap: 3px; font-size: 12px; }
+  .ranking section { margin: 18px 0 10px; }
+  .ranking footer { flex-wrap: wrap; }
+  .ranking footer small { order: 3; width:100%; text-align:center; }
+  .ranking article p { font-size: 15px; max-height: 24dvh; }
+}

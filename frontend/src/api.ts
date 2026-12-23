@@ -425,3 +425,9 @@ export async function getDiscussionAnalysis(articleID: number, taskKey: string, 
   const query = new URLSearchParams({task_key:taskKey})
   return request<import('./types').DiscussionAnalysisResponse>(`/api/v1/articles/${articleID}/discussion-analysis?${query}`, {signal})
 }
+
+export function rankingRequest<T>(path: string, method: 'GET' | 'POST' | 'PUT', data?: unknown) {
+  return request<T>('/api/v1/ranking/' + path, {
+    method, headers: buildAdminHeaders(), body: data ? JSON.stringify(data) : undefined,
+  })
+}

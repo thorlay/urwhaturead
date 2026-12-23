@@ -1,6 +1,7 @@
 package database
 
 import (
+	_ "embed"
 	"errors"
 	"fmt"
 	"sort"
@@ -10,6 +11,9 @@ import (
 
 	"gorm.io/gorm"
 )
+
+//go:embed ranking.sql
+var rankingSchema string
 
 const schemaMigrationLockID int64 = 0x717569636b6d6967
 
@@ -111,6 +115,7 @@ func registeredSchemaMigrations() []schemaMigration {
 		{Version: 4, Name: "forum_activity_at", Up: func(db *gorm.DB) error {
 			return db.Exec("ALTER TABLE articles ADD COLUMN IF NOT EXISTS forum_activity_at timestamptz").Error
 		}},
+		{Version: 5, Name: "ranking_lab", Up: func(db *gorm.DB) error { return db.Exec(rankingSchema).Error }},
 	}
 }
 
