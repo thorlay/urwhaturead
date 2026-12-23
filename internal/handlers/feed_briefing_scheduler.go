@@ -87,6 +87,7 @@ func NewFeedBriefingScheduler(db *gorm.DB, summarizer *aisummary.Client, options
 		log.Printf("auto ai briefing disabled: invalid daily time %q", dailyTime)
 		blockedWindows = []weeklyScheduleWindow{allWeekScheduleWindow()}
 	}
+	summarizer = summarizer.WithInputByteLimit(briefingInputBytes)
 	return &FeedBriefingScheduler{
 		dailyMinute:       dailyMinute,
 		db:                db,
@@ -239,8 +240,8 @@ func (s *FeedBriefingScheduler) generateDailyBriefing(ctx context.Context, sourc
 	}
 	_, articleIDs := buildFeedBriefingDigest(s.limit, "", "", model, []uint64{source.ID}, promptRows)
 	prompt := buildFeedBriefingPrompt(promptRows)
-	result, err := s.summarizer.CompleteWithModel(
-		ctx,
+	result, err := completeBriefing(
+		ctx, s.summarizer,
 		feedBriefingSystemPrompt,
 		prompt,
 		model,

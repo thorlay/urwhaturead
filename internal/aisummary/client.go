@@ -82,6 +82,16 @@ func (c *Client) InputByteLimit() int {
 	return c.maxInputChars
 }
 
+// WithInputByteLimit shares the HTTP transport without mutating the original client.
+func (c *Client) WithInputByteLimit(limit int) *Client {
+	if c == nil || limit <= 0 {
+		return c
+	}
+	clone := *c
+	clone.maxInputChars = limit
+	return &clone
+}
+
 func (c *Client) Probe(ctx context.Context) error {
 	if c == nil {
 		return ErrNotConfigured

@@ -3,6 +3,7 @@ package handlers
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"quick/internal/feedextract"
 	"quick/internal/textclean"
@@ -40,7 +41,7 @@ func forumDiscussionContext(item feedItem) string {
 }
 
 func buildForumBriefingPrompt(items []feedItem) string {
-	return buildForumBriefingPromptWithBudget(items, 12000)
+	return buildForumBriefingPromptWithBudget(items, briefingInputBytes)
 }
 
 func buildForumBriefingPromptWithBudget(items []feedItem, budget int) string {
@@ -63,27 +64,19 @@ func buildForumBriefingPromptWithBudget(items []feedItem, budget int) string {
 
 讨论材料：
 `)
-	// Reserve all citation metadata first, then share remaining bytes between threads.
-	headers := make([]string, len(items))
-	remaining := budget - b.Len()
+	parts := make([]briefingPart, len(items))
 	for i, item := range items {
-		headers[i] = fmt.Sprintf("\n[A%02d] [%s] %s\n原帖链接: %s\n", i+1, textclean.NormalizeInline(item.SourceName), textclean.NormalizeInline(item.Title), item.Link)
+		parts[i].header = fmt.Sprintf("\n[A%02d] [%s] %s\n原帖链接: %s\n", i+1, textclean.NormalizeInline(item.SourceName), textclean.NormalizeInline(item.Title), item.Link)
 		if item.RecentReplyCount != nil {
-			headers[i] += fmt.Sprintf("近 24 小时已采到的回复数: %d（可能漏采）\n", *item.RecentReplyCount)
+			parts[i].header += fmt.Sprintf("近 24 小时已采到的回复数: %d（可能漏采）\n", *item.RecentReplyCount)
 		} else if item.ReplyCount != nil {
-			headers[i] += fmt.Sprintf("抓取时回复数: %d\n", *item.ReplyCount)
+			parts[i].header += fmt.Sprintf("抓取时回复数: %d\n", *item.ReplyCount)
 		}
-		headers[i] += "主帖与回复材料（可能节选）:\n"
-		remaining -= len(headers[i]) + 1
+		parts[i].header += "主帖与回复材料（可能节选）:\n"
+		parts[i].body = forumDiscussionContext(item)
+		parts[i].footer = "\n"
 	}
-	for i, item := range items {
-		b.WriteString(headers[i])
-		allowance := remaining / (len(items) - i)
-		context := sampleDiscussionBytes(forumDiscussionContext(item), allowance)
-		b.WriteString(context + "\n")
-		remaining -= len(context)
-	}
-	return b.String()
+	return renderBriefing(b.String(), parts, budget)
 }
 
 func sampleDiscussionBytes(text string, budget int) string {
@@ -93,29 +86,21 @@ func sampleDiscussionBytes(text string, budget int) string {
 	if len(text) <= budget {
 		return text
 	}
-	runes := []rune(text)
-	marker := "\n[节选]\n"
-	if budget <= len(marker)+12 {
+	const marker = "\n[节选]\n"
+	if budget <= 2*len(marker)+12 {
 		return ""
 	}
-	partBudget := (budget - 2*len(marker)) / 3
-	part := func(start, step int) string {
-		var result []rune
-		size := 0
-		for i := start; i >= 0 && i < len(runes); i += step {
-			width := len(string(runes[i]))
-			if size+width > partBudget {
-				break
-			}
-			result = append(result, runes[i])
-			size += width
+	// Center the middle excerpt by byte offset so adjacent excerpts never overlap.
+	width := (budget - 2*len(marker)) / 3
+	slice := func(start, end int) string {
+		for start < end && !utf8.RuneStart(text[start]) {
+			start++
 		}
-		if step < 0 {
-			for i, j := 0, len(result)-1; i < j; i, j = i+1, j-1 {
-				result[i], result[j] = result[j], result[i]
-			}
+		for end > start && end < len(text) && !utf8.RuneStart(text[end]) {
+			end--
 		}
-		return string(result)
+		return text[start:end]
 	}
-	return part(0, 1) + marker + part(len(runes)/2, 1) + marker + part(len(runes)-1, -1)
+	mid := (len(text) - width) / 2
+	return slice(0, width) + marker + slice(mid, mid+width) + marker + slice(len(text)-width, len(text))
 }

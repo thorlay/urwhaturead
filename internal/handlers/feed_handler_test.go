@@ -115,11 +115,8 @@ func TestBriefingThinkingContextPrefersCachedContent(t *testing.T) {
 	if strings.Contains(got, "short summary") {
 		t.Fatalf("briefingThinkingContext() should prefer content: %q", got)
 	}
-	if !strings.HasSuffix(got, "...") {
-		t.Fatalf("briefingThinkingContext() should mark truncated content")
-	}
-	if gotRunes := len([]rune(strings.TrimSuffix(got, "..."))); gotRunes != maxBriefingContextRunes {
-		t.Fatalf("briefingThinkingContext() rune count=%d, want %d", gotRunes, maxBriefingContextRunes)
+	if got != strings.Repeat("正文", 700) {
+		t.Fatal("content should remain intact until byte allocation")
 	}
 }
 

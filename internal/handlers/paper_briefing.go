@@ -185,30 +185,22 @@ func buildPaperBriefingPrompt(rows []feedItem, budget int) string {
 
 论文材料：
 `)
-	remaining := budget - b.Len()
-	headers := make([]string, len(rows))
+	parts := make([]briefingPart, len(rows))
 	for i, row := range rows {
-		headers[i] = fmt.Sprintf("\n[A%02d] %s\n原文：%s\n", i+1, textclean.NormalizeInline(row.Title), row.Link)
+		parts[i].header = fmt.Sprintf("\n[A%02d] %s\n原文：%s\n", i+1, textclean.NormalizeInline(row.Title), row.Link)
 		if row.Content != nil {
 			for _, link := range paperCodeLinks(*row.Content) {
-				headers[i] += "文中代码链接（归属以原文为准）：" + link + "\n"
+				parts[i].header += "文中代码链接（归属以原文为准）：" + link + "\n"
 			}
 		}
-		remaining -= len(headers[i])
-	}
-	for i, row := range rows {
-		b.WriteString(headers[i])
-		text := ""
 		if row.Content != nil {
-			text = *row.Content
+			parts[i].body = *row.Content
 		} else if row.Summary != nil {
-			text = *row.Summary
+			parts[i].body = *row.Summary
 		}
-		part := sampleDiscussionBytes(text, remaining/(len(rows)-i))
-		b.WriteString(part + "\n")
-		remaining -= len(part) + 1
+		parts[i].footer = "\n"
 	}
-	return b.String()
+	return renderBriefing(b.String(), parts, budget)
 }
 
 var paperCodeURL = regexp.MustCompile(`https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_./#?=&%-]*)?`)

@@ -67,7 +67,7 @@ func NewFeedHandler(db *gorm.DB, summarizer *aisummary.Client, options FeedHandl
 		briefingLocation: location,
 		db:               db,
 		feedRepository:   newFeedRepository(db),
-		summarizer:       summarizer,
+		summarizer:       summarizer.WithInputByteLimit(briefingInputBytes),
 		adminAuthEnabled: options.AdminAuthEnabled,
 		adminToken:       strings.TrimSpace(options.AdminToken),
 		briefingLimiter:  newBriefingRateLimiter(rateLimit, time.Hour),
@@ -540,24 +540,15 @@ func (h *FeedHandler) saveGeneratedFeedBriefing(ctx context.Context, input feedB
 	inputItems = buildFeedBriefingInputItems(rows, maxBriefingInputItems)
 
 	prompt := buildFeedBriefingPrompt(rows)
-	if isPaperBriefing(rows) {
-		prompt = buildPaperBriefingPrompt(rows, h.summarizer.InputByteLimit())
-	}
-	if isForumBriefing(rows) {
-		prompt = buildForumBriefingPromptWithBudget(rows, h.summarizer.InputByteLimit())
-		if len(prompt) > h.summarizer.InputByteLimit() {
-			return feedBriefingPayload{}, errors.New("forum briefing input budget is too small to include thread references")
-		}
-	}
-	result, err := h.summarizer.CompleteWithModel(ctx, feedBriefingSystemPrompt, prompt, input.Model)
+	result, err := completeBriefing(ctx, h.summarizer, feedBriefingSystemPrompt, prompt, input.Model)
 	if err != nil {
 		return feedBriefingPayload{}, err
 	}
 
 	if isPaperBriefing(rows) && (result.Truncated || result.StopReason == "length" || result.StopReason == "max_tokens") {
 		retryHeader := "严格压缩：全篇正文不超过1000汉字，每篇各栏仅1句话，必须完整输出所有论文。\n"
-		retryPrompt := retryHeader + buildPaperBriefingPrompt(rows, h.summarizer.InputByteLimit()-len(retryHeader))
-		result, err = h.summarizer.CompleteWithModel(ctx, feedBriefingSystemPrompt, retryPrompt, input.Model)
+		retryPrompt := retryHeader + buildPaperBriefingPrompt(rows, briefingInputBytes-len(retryHeader))
+		result, err = completeBriefing(ctx, h.summarizer, feedBriefingSystemPrompt, retryPrompt, input.Model)
 		if err != nil {
 			return feedBriefingPayload{}, err
 		}
@@ -1096,7 +1087,7 @@ func parseCSVUint64OrderedLoose(raw string) []uint64 {
 
 func buildFeedBriefingPrompt(items []feedItem) string {
 	if isPaperBriefing(items) {
-		return buildPaperBriefingPrompt(items, 12000)
+		return buildPaperBriefingPrompt(items, briefingInputBytes)
 	}
 	if isForumBriefing(items) {
 		return buildForumBriefingPrompt(items)
@@ -1128,22 +1119,15 @@ func buildFeedBriefingPrompt(items []feedItem) string {
 	builder.WriteString("- 只有需要读者定位原文的具体事实、关键判断或“优先阅读”条目才使用 [Axx] 引用。每个 bullet 最多一个引用；多源佐证时选择最直接的一篇，不要堆叠引用。\n")
 	builder.WriteString("- 不要输出裸 URL、Markdown 外链或“原文”链接；阅读器会把 [Axx] 自动变成可点击的原文章入口。\n\n")
 	builder.WriteString("信息条目：\n")
+	parts := make([]briefingPart, len(items))
 	for i, item := range items {
-		builder.WriteString(fmt.Sprintf(
-			"[A%02d] [%s/%s] %s\n",
-			i+1,
-			textclean.NormalizeInline(item.SourceName),
-			textclean.NormalizeInline(item.SourceTag),
-			textclean.NormalizeInline(item.Title),
-		))
-		builder.WriteString("   阅读材料: ")
-		builder.WriteString(briefingThinkingContext(item))
-		builder.WriteString("\n")
-		builder.WriteString("   链接: ")
-		builder.WriteString(strings.TrimSpace(item.Link))
-		builder.WriteString("\n")
+		parts[i] = briefingPart{
+			header: fmt.Sprintf("[A%02d] [%s/%s] %s\n   阅读材料: ", i+1, textclean.NormalizeInline(item.SourceName), textclean.NormalizeInline(item.SourceTag), textclean.NormalizeInline(item.Title)),
+			body:   briefingThinkingContext(item),
+			footer: "\n   链接: " + strings.TrimSpace(item.Link) + "\n",
+		}
 	}
-	return builder.String()
+	return renderBriefing(builder.String(), parts, briefingInputBytes)
 }
 
 func briefingSnippet(item feedItem) string {
