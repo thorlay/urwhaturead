@@ -18,10 +18,12 @@ import (
 	"time"
 	"unicode"
 
+	"quick/internal/aisummary"
 	"quick/internal/clustering"
 	"quick/internal/feedextract"
 	"quick/internal/forumpublic"
 	"quick/internal/models"
+	"quick/internal/newsletter"
 	"quick/internal/textclean"
 
 	"github.com/mmcdole/gofeed"
@@ -40,36 +42,38 @@ type Refresher interface {
 }
 
 type RSSWorkerOptions struct {
-	NGAPassportUID   string
-	NGAPassportCID   string
-	TickSec          int
-	FetchConcurrency int
-	RequestRetries   int
-	RetryBaseSec     int
-	BackoffMaxFactor int
-	UserAgent        string
-	DebugHTTP        bool
-	DebugHosts       []string
+	NGAPassportUID     string
+	NGAPassportCID     string
+	TickSec            int
+	FetchConcurrency   int
+	RequestRetries     int
+	RetryBaseSec       int
+	BackoffMaxFactor   int
+	UserAgent          string
+	DebugHTTP          bool
+	DebugHosts         []string
+	BatchSummaryClient *aisummary.Client
 }
 
 type RSSWorker struct {
-	ngaPassportUID   string
-	ngaPassportCID   string
-	ngaTopicEndpoint string
-	db               *gorm.DB
-	tick             time.Duration
-	httpClient       *http.Client
-	redditHTTPClient *http.Client
-	inflight         sync.Map
-	fetchConcurrency int
-	requestRetries   int
-	retryBaseDelay   time.Duration
-	backoffMaxFactor int
-	userAgent        string
-	debugHTTP        bool
-	debugHosts       []string
-	clusterQueue     chan uint64
-	clusterQueued    sync.Map
+	ngaPassportUID     string
+	ngaPassportCID     string
+	ngaTopicEndpoint   string
+	db                 *gorm.DB
+	tick               time.Duration
+	httpClient         *http.Client
+	redditHTTPClient   *http.Client
+	inflight           sync.Map
+	fetchConcurrency   int
+	requestRetries     int
+	retryBaseDelay     time.Duration
+	backoffMaxFactor   int
+	userAgent          string
+	debugHTTP          bool
+	debugHosts         []string
+	clusterQueue       chan uint64
+	clusterQueued      sync.Map
+	batchSummaryClient *aisummary.Client
 }
 
 const (
@@ -122,21 +126,22 @@ func NewRSSWorker(db *gorm.DB, options RSSWorkerOptions) *RSSWorker {
 	}
 
 	return &RSSWorker{
-		ngaPassportUID:   options.NGAPassportUID,
-		ngaPassportCID:   options.NGAPassportCID,
-		ngaTopicEndpoint: "https://ngabbs.com/app_api.php?__lib=subject&__act=list",
-		db:               db,
-		tick:             time.Duration(options.TickSec) * time.Second,
-		fetchConcurrency: options.FetchConcurrency,
-		requestRetries:   options.RequestRetries,
-		retryBaseDelay:   time.Duration(options.RetryBaseSec) * time.Second,
-		backoffMaxFactor: options.BackoffMaxFactor,
-		userAgent:        strings.TrimSpace(options.UserAgent),
-		debugHTTP:        options.DebugHTTP,
-		debugHosts:       normalizeDebugHosts(options.DebugHosts),
-		httpClient:       newHTTPClient(false),
-		redditHTTPClient: newHTTPClient(true),
-		clusterQueue:     make(chan uint64, clusterQueueSize),
+		ngaPassportUID:     options.NGAPassportUID,
+		ngaPassportCID:     options.NGAPassportCID,
+		ngaTopicEndpoint:   "https://ngabbs.com/app_api.php?__lib=subject&__act=list",
+		db:                 db,
+		tick:               time.Duration(options.TickSec) * time.Second,
+		fetchConcurrency:   options.FetchConcurrency,
+		requestRetries:     options.RequestRetries,
+		retryBaseDelay:     time.Duration(options.RetryBaseSec) * time.Second,
+		backoffMaxFactor:   options.BackoffMaxFactor,
+		userAgent:          strings.TrimSpace(options.UserAgent),
+		debugHTTP:          options.DebugHTTP,
+		debugHosts:         normalizeDebugHosts(options.DebugHosts),
+		httpClient:         newHTTPClient(false),
+		redditHTTPClient:   newHTTPClient(true),
+		clusterQueue:       make(chan uint64, clusterQueueSize),
+		batchSummaryClient: options.BatchSummaryClient,
 	}
 }
 
@@ -405,6 +410,9 @@ func (w *RSSWorker) fetchSource(ctx context.Context, source models.Source) error
 }
 
 func (w *RSSWorker) saveFetchedFeed(ctx context.Context, source models.Source, body []byte, now time.Time) (int, error) {
+	if newsletter.IsBatchArchive(source.RSSURL) {
+		return w.saveBatchIssues(ctx, source, body)
+	}
 	if forumpublic.IsRankedFeed(source.RSSURL) {
 		feed, err := forumpublic.ParseRankedFeed(source.RSSURL, body, now)
 		if err != nil {
@@ -511,14 +519,18 @@ func (w *RSSWorker) fetchOnce(ctx context.Context, source models.Source) (*fetch
 	}
 	req.Header.Set("User-Agent", w.userAgent)
 	rankedFeed := forumpublic.IsRankedFeed(source.RSSURL)
+	batchArchive := newsletter.IsBatchArchive(source.RSSURL)
 	if rankedFeed {
 		req.Header.Set("Accept", "application/json")
+	} else if batchArchive {
+		req.Header.Set("Accept", "text/html")
 	} else if isRedditRSSURL(source.RSSURL) {
 		req.Header.Set("Accept", "application/atom+xml,application/rss+xml,text/xml;q=0.9,*/*;q=0.8")
 	}
 
 	// Discussion activity and paper upvotes can change while the feed XML stays unchanged.
-	useConditionalFeedRequest := source.RSSURL != forumpublic.LobstersFeed &&
+	// The Batch may need to retry an issue even if the archive hasn't changed.
+	useConditionalFeedRequest := source.RSSURL != forumpublic.LobstersFeed && !batchArchive &&
 		!isNGABoardFeed(source.RSSURL) && !strings.Contains(source.RSSURL, "/huggingface/daily-papers")
 	if useConditionalFeedRequest && source.ETag != nil && strings.TrimSpace(*source.ETag) != "" {
 		req.Header.Set("If-None-Match", *source.ETag)
@@ -595,7 +607,7 @@ func (w *RSSWorker) fetchOnce(ctx context.Context, source models.Source) (*fetch
 			Retryable:    true,
 		}
 	}
-	if ok, reason := validateFeedResponse(resp.Header.Get("Content-Type"), body); !rankedFeed && !ok {
+	if ok, reason := validateFeedResponse(resp.Header.Get("Content-Type"), body); !rankedFeed && !batchArchive && !ok {
 		if w.shouldDebugURL(source.RSSURL) {
 			log.Printf(
 				"worker debug non-feed response source=%d url=%s status=%d reason=%q body_snippet=%q",

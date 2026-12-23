@@ -50,20 +50,6 @@ func main() {
 		log.Printf("vector clustering is disabled by CLUSTER_VECTOR_ENABLED")
 	}
 
-	rssWorker := worker.NewRSSWorker(db, worker.RSSWorkerOptions{
-		NGAPassportUID:   cfg.NGAPassportUID,
-		NGAPassportCID:   cfg.NGAPassportCID,
-		TickSec:          cfg.WorkerTickSec,
-		FetchConcurrency: cfg.WorkerFetchConcurrency,
-		RequestRetries:   cfg.WorkerRequestRetries,
-		RetryBaseSec:     cfg.WorkerRetryBaseSec,
-		BackoffMaxFactor: cfg.WorkerBackoffMaxFactor,
-		UserAgent:        cfg.WorkerUserAgent,
-		DebugHTTP:        cfg.WorkerDebugHTTP,
-		DebugHosts:       cfg.WorkerDebugHosts,
-	})
-	go rssWorker.Start(ctx)
-
 	var summaryClient *aisummary.Client
 	if cfg.AISummaryEnabled {
 		summaryClient = aisummary.NewClient(aisummary.Options{
@@ -82,6 +68,21 @@ func main() {
 			log.Println("ai summary is enabled but not fully configured; endpoint will return 503")
 		}
 	}
+
+	rssWorker := worker.NewRSSWorker(db, worker.RSSWorkerOptions{
+		NGAPassportUID:     cfg.NGAPassportUID,
+		NGAPassportCID:     cfg.NGAPassportCID,
+		TickSec:            cfg.WorkerTickSec,
+		FetchConcurrency:   cfg.WorkerFetchConcurrency,
+		RequestRetries:     cfg.WorkerRequestRetries,
+		RetryBaseSec:       cfg.WorkerRetryBaseSec,
+		BackoffMaxFactor:   cfg.WorkerBackoffMaxFactor,
+		UserAgent:          cfg.WorkerUserAgent,
+		DebugHTTP:          cfg.WorkerDebugHTTP,
+		DebugHosts:         cfg.WorkerDebugHosts,
+		BatchSummaryClient: summaryClient,
+	})
+	go rssWorker.Start(ctx)
 
 	briefingScheduler := handlers.NewFeedBriefingScheduler(db, summaryClient, handlers.FeedBriefingSchedulerOptions{
 		TickSec:           cfg.AutoAIBriefingTickSec,

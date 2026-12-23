@@ -15,6 +15,7 @@ import (
 
 	"quick/internal/forumpublic"
 	"quick/internal/models"
+	"quick/internal/newsletter"
 
 	"github.com/PuerkitoBio/goquery"
 	"github.com/gin-gonic/gin"
@@ -176,8 +177,11 @@ func (h *SourceHandler) probeFeedWithContext(ctx context.Context, feedURL string
 	}
 	req.Header.Set("User-Agent", "quick-news-aggregator/0.1")
 	ranked := forumpublic.IsRankedFeed(feedURL)
+	batchArchive := newsletter.IsBatchArchive(feedURL)
 	if ranked {
 		req.Header.Set("Accept", "application/json")
+	} else if batchArchive {
+		req.Header.Set("Accept", "text/html")
 	}
 
 	resp, err := h.clientForURL(feedURL).Do(req)
@@ -191,10 +195,17 @@ func (h *SourceHandler) probeFeedWithContext(ctx context.Context, feedURL string
 		return nil, fmt.Errorf("unexpected status code: %d", resp.StatusCode)
 	}
 
-	if ranked {
+	if ranked || batchArchive {
 		body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
 		if err != nil {
 			return nil, err
+		}
+		if batchArchive {
+			issues, err := newsletter.ParseBatchArchive(body)
+			if err != nil {
+				return nil, err
+			}
+			return &probeResult{HTTPStatus: resp.StatusCode, FeedType: "html", Title: "The Batch · 1 分钟简报", ItemCount: len(issues)}, nil
 		}
 		feed, err := forumpublic.ParseRankedFeed(feedURL, body, time.Now().UTC())
 		if err != nil {
