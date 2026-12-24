@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"quick/internal/config"
 	"quick/internal/database"
 	"quick/internal/handlers"
+	"quick/internal/newsletter"
 	"quick/internal/router"
 	"quick/internal/worker"
 )
@@ -131,6 +133,15 @@ func main() {
 		log.Fatal("MCP_API_KEY must have at least 32 characters and differ from ADMIN_TOKEN")
 	}
 	router.RegisterSourceMCP(engine, db, cfg.RSSHubBaseURL, cfg.MCPAPIKey)
+	if cfg.AdminAuthEnabled && strings.TrimSpace(cfg.AdminToken) != "" {
+		inboxToken := cfg.NewsletterInboundToken
+		if inboxToken == cfg.AdminToken || inboxToken == cfg.MCPAPIKey {
+			inboxToken = ""
+		}
+		inbox := newsletter.NewInbox(db, summaryClient, cfg.NewsletterAddress, inboxToken)
+		router.RegisterNewsletterInbox(engine, inbox, cfg.AdminToken)
+		go inbox.Start(ctx)
+	}
 	go handlers.BackfillArticleHighlights(ctx, db)
 	server := &http.Server{
 		Addr:              ":" + cfg.ServerPort,

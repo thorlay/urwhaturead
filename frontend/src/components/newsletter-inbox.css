@@ -1,0 +1,24 @@
+.newsletter-inbox { width: min(760px, 100%); margin-inline: auto; padding: 24px 18px 64px; color: var(--foreground); }
+.newsletter-inbox > header { display: flex; align-items: center; gap: 24px; padding-block: 8px 20px; border-bottom: 1px solid var(--border); }
+.newsletter-inbox a { display: inline-flex; align-items: center; gap: 5px; color: var(--primary); }
+.newsletter-inbox a:hover { text-decoration: underline; }
+.newsletter-inbox h1 { font-size: 1.45rem; font-weight: 700; }
+.newsletter-inbox h2 { font-size: 1.1rem; font-weight: 650; overflow-wrap: anywhere; }
+.newsletter-inbox > p { margin-block: 18px; }
+.newsletter-inbox .newsletter-error { color: var(--destructive); }
+.newsletter-inbox .newsletter-address { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 16px; margin-block: 20px; background: var(--muted); border: 1px solid var(--border); border-radius: 10px; }
+.newsletter-address > div { flex: 1 1 210px; min-width: 0; }
+.newsletter-address p { font-size: .9rem; margin-top: 4px; overflow-wrap: anywhere; }
+.newsletter-import { display: inline-flex; align-items: center; gap: 6px; position: relative; padding: 8px 12px; border: 1px solid var(--border); border-radius: 7px; cursor: pointer; }
+.newsletter-import:focus-within { outline: 2px solid var(--ring); }
+.newsletter-import input { position: absolute; width: 100%; height: 100%; inset: 0; opacity: 0; cursor: pointer; }
+.newsletter-issue, .newsletter-login { border: 1px solid var(--border); border-radius: 10px; background: var(--card); padding: clamp(16px, 4vw, 26px); margin-block: 16px; }
+.newsletter-issue time, .newsletter-item small, .newsletter-empty { color: var(--muted-foreground); }
+.newsletter-issue > p { margin-top: 8px; }
+.newsletter-item { margin-top: 15px; border-top: 1px solid var(--border); padding-top: 14px; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.newsletter-item h3 { font-size: 1rem; font-weight: 650; }
+.newsletter-item p { line-height: 1.65; }
+.newsletter-item strong { margin-right: .25rem; }
+.newsletter-item a { justify-self: start; }
+.newsletter-login { max-width: 380px; margin-inline: auto; display: grid; gap: 12px; }
+.newsletter-login input { padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); }

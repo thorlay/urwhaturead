@@ -8,12 +8,18 @@ import (
 
 	"quick/internal/aisummary"
 	"quick/internal/handlers"
+	"quick/internal/newsletter"
 	"quick/internal/ranking"
 	"quick/internal/worker"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
+
+func RegisterNewsletterInbox(engine *gin.Engine, inbox *newsletter.Inbox, adminToken string) {
+	inbox.RegisterReadRoutes(engine.Group("/api/v1/newsletters", RequireAdminToken(adminToken)))
+	engine.POST("/api/v1/newsletters/incoming", inbox.Receive)
+}
 
 func RegisterSourceMCP(engine *gin.Engine, db *gorm.DB, rsshubBaseURL, key string) {
 	if strings.TrimSpace(key) == "" {

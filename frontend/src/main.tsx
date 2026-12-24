@@ -4,11 +4,15 @@ import './index.css'
 import App from './App.tsx'
 
 const RankingLab = lazy(() => import('./components/ranking-lab'))
+const NewsletterInbox = lazy(() => import('./components/newsletter-inbox'))
+const route = window.location.pathname.replace(/\/$/, '')
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {window.location.pathname.replace(/\/$/, '') === '/ranking-lab'
+    {route === '/ranking-lab'
       ? <Suspense fallback="正在打开盲评…"><RankingLab /></Suspense>
-      : <App />}
+      : route === '/newsletter'
+        ? <Suspense fallback="正在打开邮件简报…"><NewsletterInbox /></Suspense>
+        : <App />}
   </StrictMode>,
 )

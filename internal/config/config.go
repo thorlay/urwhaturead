@@ -16,6 +16,8 @@ type Config struct {
 	AdminToken                      string
 	AdminUsername                   string
 	AdminPassword                   string
+	NewsletterAddress               string
+	NewsletterInboundToken          string
 	WorkerTickSec                   int
 	WorkerFetchConcurrency          int
 	WorkerRequestRetries            int
@@ -79,6 +81,8 @@ func Load() Config {
 		AdminToken:                      adminToken,
 		AdminUsername:                   envOrDefault("ADMIN_USERNAME", "admin"),
 		AdminPassword:                   envOrDefault("ADMIN_PASSWORD", ""),
+		NewsletterAddress:               strings.TrimSpace(os.Getenv("NEWSLETTER_ADDRESS")),
+		NewsletterInboundToken:          strings.TrimSpace(os.Getenv("NEWSLETTER_INBOUND_TOKEN")),
 		WorkerTickSec:                   envOrDefaultInt("WORKER_TICK_SEC", 30),
 		WorkerFetchConcurrency:          envOrDefaultInt("WORKER_FETCH_CONCURRENCY", 6),
 		WorkerRequestRetries:            envOrDefaultInt("WORKER_REQUEST_RETRIES", 2),

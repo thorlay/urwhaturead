@@ -125,6 +125,9 @@ func registeredSchemaMigrations() []schemaMigration {
                     PRIMARY KEY(article_id,digest)
                 )`).Error
 		}},
+		{Version: 7, Name: "newsletter_inbox", Up: func(db *gorm.DB) error {
+			return db.AutoMigrate(&models.NewsletterIssue{})
+		}},
 	}
 }
 

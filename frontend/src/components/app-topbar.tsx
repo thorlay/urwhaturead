@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react'
-import { ArrowDown, BookOpenText, LogOut, MoreHorizontal, RefreshCw, Settings2, Sparkles } from 'lucide-react'
+import { ArrowDown, BookOpenText, LogOut, Mail, MoreHorizontal, RefreshCw, Settings2, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -81,6 +81,7 @@ export function AppTopbar(props: AppTopbarProps) {
               )}
             </TabsList>
           </Tabs>
+          {showAdminLogout && <Button asChild variant="ghost" size="sm"><a href="/newsletter"><Mail aria-hidden="true" />邮件简报</a></Button>}
           {props.taskControl}
         </nav>
         <div className="topbar-actions">
@@ -131,6 +132,7 @@ export function AppTopbar(props: AppTopbarProps) {
               <DropdownMenuSeparator />
               <DropdownMenuItem disabled={loadingSources || loadingFeed} onSelect={onRefreshAll}><RefreshCw aria-hidden="true" />刷新当前视图</DropdownMenuItem>
               {activeTab === 'reader' && pendingFeedCount > 0 && <DropdownMenuItem disabled={loadingFeed} onSelect={onApplyPendingFeedUpdates}><ArrowDown aria-hidden="true" />查看 {pendingFeedCount} 条更新</DropdownMenuItem>}
+              {showAdminLogout && <DropdownMenuItem asChild><a href="/newsletter"><Mail aria-hidden="true" />邮件简报</a></DropdownMenuItem>}
               {showAdminLogout && <DropdownMenuItem onSelect={onAdminLogout}><LogOut aria-hidden="true" />退出管理</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>

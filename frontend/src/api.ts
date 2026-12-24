@@ -432,6 +432,26 @@ export function rankingRequest<T>(path: string, method: 'GET' | 'POST' | 'PUT', 
   })
 }
 
+export type NewsletterIssue = {
+  id: number
+  subject: string
+  received_at: string
+  status: 'pending' | 'ready' | 'failed'
+  briefing?: { story: number; title: string; what: string; why: string; views: string; url?: string }[]
+}
+
+export function getNewsletterInbox(signal?: AbortSignal) {
+  return request<{ address: string; issues: NewsletterIssue[] }>('/api/v1/newsletters', {
+    headers: buildAdminHeaders(), signal,
+  })
+}
+
+export function importNewsletter(file: File) {
+  return request<{ duplicate: boolean }>('/api/v1/newsletters/import', {
+    method: 'POST', headers: { ...buildAdminHeaders(), 'Content-Type': 'message/rfc822' }, body: file,
+  })
+}
+
 export type TranslationChunk = {
   original: string[]
   translated: string[]

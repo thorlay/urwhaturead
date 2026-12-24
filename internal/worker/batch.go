@@ -3,7 +3,6 @@ package worker
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
@@ -86,15 +85,7 @@ func (w *RSSWorker) fetchBatchIssue(ctx context.Context, ref newsletter.BatchIss
 	return newsletter.ParseBatchIssue(body, ref)
 }
 
-type batchBriefItem struct {
-	Story int    `json:"story"`
-	Title string `json:"title"`
-	What  string `json:"what"`
-	Why   string `json:"why"`
-	Views string `json:"views"`
-}
-
-func summarizeBatchIssue(ctx context.Context, client *aisummary.Client, issue newsletter.BatchIssue) ([]batchBriefItem, error) {
+func summarizeBatchIssue(ctx context.Context, client *aisummary.Client, issue newsletter.BatchIssue) ([]newsletter.BriefItem, error) {
 	if client == nil {
 		return nil, aisummary.ErrNotConfigured
 	}
@@ -114,7 +105,7 @@ func summarizeBatchIssue(ctx context.Context, client *aisummary.Client, issue ne
 	if err != nil {
 		return nil, err
 	}
-	return parseBatchBrief(result.Summary, len(issue.Stories))
+	return newsletter.ParseBrief(result.Summary, len(issue.Stories), true)
 }
 
 func batchStoryExcerpt(content string, budget int) string {
@@ -145,46 +136,7 @@ func batchStoryExcerpt(content string, budget int) string {
 	return value[:budget]
 }
 
-func parseBatchBrief(raw string, storyCount int) ([]batchBriefItem, error) {
-	raw = strings.TrimSpace(raw)
-	if strings.HasPrefix(raw, "```") && strings.HasSuffix(raw, "```") {
-		_, inner, _ := strings.Cut(raw, "\n")
-		raw = strings.TrimSpace(strings.TrimSuffix(inner, "```"))
-	}
-	var result struct {
-		Items []batchBriefItem `json:"items"`
-	}
-	if err := json.Unmarshal([]byte(raw), &result); err != nil {
-		return nil, errors.New("invalid The Batch briefing JSON")
-	}
-	if len(result.Items) == 0 || len(result.Items) > 3 {
-		return nil, errors.New("The Batch briefing must have one to three items")
-	}
-	seen := make(map[int]bool, len(result.Items))
-	items := make([]batchBriefItem, 0, len(result.Items))
-	length := 0
-	for _, item := range result.Items {
-		item.Title = strings.Join(strings.Fields(item.Title), " ")
-		item.What = strings.Join(strings.Fields(item.What), " ")
-		item.Why = strings.Join(strings.Fields(item.Why), " ")
-		item.Views = strings.Join(strings.Fields(item.Views), " ")
-		if item.Story < 1 || item.Story > storyCount || seen[item.Story] || item.Title == "" || item.What == "" || item.Why == "" {
-			return nil, errors.New("The Batch briefing contains an incomplete item or invalid story reference")
-		}
-		seen[item.Story] = true
-		itemLength := utf8.RuneCountInString(item.Title + item.What + item.Why + item.Views)
-		if length+itemLength <= 420 {
-			items = append(items, item)
-			length += itemLength
-		}
-	}
-	if len(items) == 0 {
-		return nil, errors.New("no complete The Batch item fits the one-minute limit")
-	}
-	return items, nil
-}
-
-func batchArticle(sourceID uint64, issue newsletter.BatchIssue, items []batchBriefItem) models.Article {
+func batchArticle(sourceID uint64, issue newsletter.BatchIssue, items []newsletter.BriefItem) models.Article {
 	var body strings.Builder
 	var titles []string
 	for _, item := range items {
